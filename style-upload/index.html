@@ -1239,7 +1239,7 @@ function optsHtml(o, parts) {
     `<select class="field" data-only="${l}" aria-label="部位 ${l.toUpperCase()} 的材質">${ONLY.map(([v, zh]) => `<option value="${v}"${(o.only[l] || "") === v ? " selected" : ""}>${zh}</option>`).join("")}</select>` +
     `<select class="field" data-up="${l}" aria-label="部位 ${l.toUpperCase()} 的花布方向">${UP.map(([v, zh]) => `<option value="${v}"${(o.up.includes(l) ? "up" : "") === v ? " selected" : ""}>${zh}</option>`).join("")}</select></div>`).join("");
   const noSize = !Object.keys(o.sizes).length;
-  return `<div${o.err && noSize ? ' class="need"' : ""}><span class="label">尺寸範圍（勾男款、女款，選從幾號到幾號）</span>${sizes}${o.err && noSize ? '<p class="err">請勾女款或男款。</p>' : ""}</div><div><span class="label">鞋帶</span>${hw[0]}</div><div><span class="label">釦子</span>${hw[1]}</div>` +
+  return `<div${o.err && noSize ? ' class="need"' : ""}><span class="label">尺寸範圍（勾女款、男款或中性款，選從幾號到幾號）</span>${sizes}${o.err && noSize ? '<p class="err">請勾女款、男款或中性款。</p>' : ""}</div><div><span class="label">鞋帶</span>${hw[0]}</div><div><span class="label">釦子</span>${hw[1]}</div>` +
     `<details class="adv"${o.adv ? " open" : ""}><summary>進階：材質、花布方向</summary>${mat}<p class="small">設成「只用皮料」或「只用布料」的部位，客人在網站上只能選那一種色卡。花布照片的上方朝右（朝鞋跟）擺；鞋跟、後片這類直立的部位可以改成朝上。不會鏡射。</p></details>`;
 }
 // One change in a settings block; returns false when the change was refused (it is put back).
