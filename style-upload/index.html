@@ -96,7 +96,10 @@ h2 { margin: 0; font-size: 15px; font-weight: 800; color: var(--muted); letter-s
 select.field { appearance: none; -webkit-appearance: none; padding: 9px 12px; font-size: 15px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 16px center, right 11px center; background-size: 5px 5px; background-repeat: no-repeat; }
 .name-row { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; }
 .name-row + .name-row { margin-top: 8px; }
-.name-row b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--muted); color: var(--muted); font-size: 13px; font-weight: 900; }
+.name-row .pl { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 2px solid var(--muted); background: none; color: var(--muted); font-size: 13px; font-weight: 900; }
+.name-row .pl[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: #213a47; }
+.name-row.on .field { border-color: var(--accent); }
+#nameRows .dots { margin: 8px 0 4px 40px; }
 .name-row .field { padding: 9px 12px; }
 .more { justify-self: start; font-size: 13px; font-weight: 800; color: var(--accent); padding: 8px 0 0; }
 .warn { color: #ffd27a; }
@@ -261,17 +264,16 @@ details.adv[open] > summary { margin-bottom: 8px; }
         </div>
         <p class="step"><b>1</b>檢查部位</p>
         <div class="stage"><svg id="artPrev" role="img" aria-label="鞋款預覽"></svg></div>
-        <div class="parts" id="artParts"></div>
-        <div class="dots" id="artDots"></div>
+        <div id="nameWrap">
+          <span class="label">部位：點字母看是哪一塊、試顏色；右邊填客人看到的名字</span>
+          <div id="nameRows"></div>
+          <div class="dots" id="artDots" hidden></div>
+        </div>
         <details class="adv" id="mapWrap"><summary>進階：原圖的顏色 → 部位</summary>
           <p class="small">通常不用改：一個鮮豔的顏色會自動變成一個部位。部位不對時才打開調整。</p>
           <div id="mapRows"></div>
           <button class="more" id="moreCols" type="button" hidden></button>
         </details>
-        <div id="nameWrap">
-          <span class="label">部位名稱（客人看到的名字）</span>
-          <div id="nameRows"></div>
-        </div>
         <p class="step" id="soleStep" hidden><b>2</b>鞋底</p>
         <div id="soleWrap" hidden>
           <span class="label">鞋底選項</span>
@@ -1568,7 +1570,8 @@ function renderArt() {
   // Part names.
   const parts = usedParts();
   $("nameWrap").hidden = !parts.length;
-  $("nameRows").innerHTML = parts.map(l => `<div class="name-row"><b>${l.toUpperCase()}</b><input class="field" data-name="${l}" maxlength="20" value="${esc(partName(l))}" placeholder="例如：Front"></div>`).join("");
+  $("nameWrap").append($("artDots"));  // keep the colour dots when the rows are redrawn
+  $("nameRows").innerHTML = parts.map(l => `<div class="name-row" data-row="${l}"><button type="button" class="pl" data-p="${l}" aria-pressed="${l === art.active}" aria-label="部位 ${l.toUpperCase()}">${l.toUpperCase()}</button><input class="field" data-name="${l}" maxlength="20" value="${esc(partName(l))}" placeholder="例如：Front"></div>`).join("");
   const w = [];
   if (!parts.length) w.push("還沒有可換色的部位：請把至少一種顏色設成部位。");
   if (art.skipped) w.push(`有 ${art.skipped} 個物件（文字、圖片或漸層）無法使用，已略過。文字請先「建立外框」再存檔。`);
@@ -1657,8 +1660,12 @@ function renderArtPreview() {
   const fills = Object.fromEntries(parts.map(l => [l, art.fills[l] ?? TRY[LETTERS.indexOf(l)]]));
   $("artPrev").setAttribute("viewBox", st.viewBox);
   $("artPrev").innerHTML = artMarkup(st, "pv", fills, art.active);
-  $("artParts").innerHTML = parts.map(l => `<button type="button" data-p="${l}" aria-pressed="${l === art.active}"><b>${l.toUpperCase()}</b>${esc(st.parts[l])}</button>`).join("");
-  $("artDots").hidden = !art.active;
+  // The chosen part's letter lights up, and the try-out colours open right under its row.
+  $("nameRows").querySelectorAll("[data-p]").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === art.active));
+  $("nameRows").querySelectorAll("[data-row]").forEach(r => r.classList.toggle("on", r.dataset.row === art.active));
+  const activeRow = art.active && $("nameRows").querySelector(`[data-row="${art.active}"]`);
+  if (activeRow) activeRow.after($("artDots")); else $("nameWrap").append($("artDots"));
+  $("artDots").hidden = !activeRow;
   const cur = art.active && fills[art.active];
   $("artDots").innerHTML = [...TRY, ...TRY_MORE].map(h => `<button type="button" data-c="${h}" style="background:${h}" aria-label="${h}" aria-pressed="${!!cur && cur.toLowerCase() === h.toLowerCase()}"></button>`).join("");
 }
@@ -1692,7 +1699,9 @@ $("mapRows").addEventListener("change", e => { const s = e.target.closest("[data
 $("moreCols").addEventListener("click", () => { art.showAll = !art.showAll; renderArt(); });
 $("nameRows").addEventListener("input", e => { const i = e.target.closest("[data-name]"); if (i) { art.names[i.dataset.name] = i.value; renderArtPreview(); } });
 $("nameRows").addEventListener("change", () => art && renderArtOpts());
-$("artParts").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) { art.active = art.active === b.dataset.p ? null : b.dataset.p; renderArtPreview(); } });
+$("nameRows").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) { art.active = art.active === b.dataset.p ? null : b.dataset.p; renderArtPreview(); } });
+// Typing a part's name also shows which piece it is.
+$("nameRows").addEventListener("focusin", e => { const i = e.target.closest("[data-name]"); if (i && art && art.active !== i.dataset.name) { art.active = i.dataset.name; renderArtPreview(); } });
 $("artPrev").addEventListener("click", e => { const p = e.target.dataset && e.target.dataset.part; art.active = p && p !== art.active ? p : null; renderArtPreview(); });
 $("artDots").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b && art.active) { art.fills[art.active] = b.dataset.c; renderArtPreview(); } });
 $("artRedo").addEventListener("click", () => { art = null; $("artCard").hidden = true; $("artPick").hidden = false; $("artHow").hidden = false; $("artName").value = ""; say($("artStatus"), ""); $("artIn").click(); });
