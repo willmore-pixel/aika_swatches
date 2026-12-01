@@ -875,8 +875,11 @@ const LineArt = (() => {
     }
     blocks.forEach(b => b.views = 1);
     // How many views a block holds: its shapes fall into bands top to bottom with clear gaps between (tiny bands don't count).
+    // Only wide shapes count (a shoe's outline, its sole): a lace loop hanging down from one top view into the next
+    // would otherwise join the two views into one.
     const vcount = b => {
-      const ys = b.idx.map(i => page.shapes[i].bb).filter(q => isFinite(q[1])).map(q => [q[1], q[3]]).sort((p, q) => p[0] - q[0]), H = b.bb[3] - b.bb[1], out = [];
+      const BW = b.bb[2] - b.bb[0];
+      const ys = b.idx.map(i => page.shapes[i].bb).filter(q => isFinite(q[1]) && q[2] - q[0] > BW * 0.5).map(q => [q[1], q[3]]).sort((p, q) => p[0] - q[0]), H = b.bb[3] - b.bb[1], out = [];
       for (const y of ys) { const l = out[out.length - 1]; if (l && y[0] <= l[1] + 0.5) l[1] = Math.max(l[1], y[1]); else out.push(y.slice()); }
       return Math.max(1, out.filter(q => q[1] - q[0] > H * 0.08).length);
     };
@@ -896,6 +899,14 @@ const LineArt = (() => {
       for (const a of blocks) {
         const ca = cols(a), b = isBig(a) && ca.size && blocks.find(b => b !== a && isBig(b) && under(a, b) && [...cols(b)].some(c => ca.has(c)));
         if (b) { a.done = true; join(a, b); again = true; break; }
+      }
+    }
+    // Unpainted top views right over a painted side view are the same shoe (only its side view was painted).
+    for (let again = true; again;) {
+      again = false;
+      for (const a of blocks) {
+        const b = isBig(a) && !cols(a).size && !a.done && blocks.find(b => b !== a && isBig(b) && cols(b).size && !b.done && under(a, b) && xOver(a, b) > 0.7);
+        if (b) { join(a, b); a.done = true; again = true; break; }
       }
     }
     const pairs = [];
@@ -1513,7 +1524,9 @@ $("artIn").addEventListener("change", async e => {
     }
     if (!choices.length) throw new Error("這個檔案裡找不到線條或色塊。");
     art = { pages, choices, at: -1, skipped: pages.reduce((n, p) => n + p.skipped, 0), base: files[0].name.replace(/\.[^.]+$/, "") };
-    pickChoice(Math.max(0, choices.findIndex(c => c.painted)));
+    // Start on the most fully painted drawing (sole versions are often painted only on the side view).
+    const paintedCount = c => [...c.idx].filter(i => { const f = pages[c.page].shapes[i].fill; return f && LineArt.isMarker(f); }).length;
+    pickChoice(choices.reduce((best, c, i) => paintedCount(c) > paintedCount(choices[best]) ? i : best, 0));
     say($("artStatus"), "");
     $("artCard").hidden = false; $("artPick").hidden = true; $("artHow").hidden = true;
     $("artCard").scrollIntoView({ block: "start" });
@@ -1594,7 +1607,10 @@ function soleDiffOf(k) {
     let d = null;
     // Another drawing painted in the same part colours (the shoe redrawn on a thick sole, say): it is used whole.
     const o = art.choices[k], op = art.pages[o.page], marks = o.painted ? LineArt.colours(op, o.idx).filter(x => x.marker).map(x => x.hex) : [];
-    if (marks.length && marks.every(h => cols.has(h))) d = { page: op, idx: o.idx, tile: LineArt.mainTile(op, o.idx, cols), whole: true };
+    // ...but only when it is painted as fully as this one: a sole drawing with only its side view painted is compared
+    // instead, so the top views keep this drawing's painting and only the sole changes.
+    const painted = (pg, idx) => [...idx].filter(i => pg.shapes[i].fill && cols.has(pg.shapes[i].fill)).length;
+    if (marks.length && marks.every(h => cols.has(h)) && painted(op, o.idx) >= painted(art.pages[c.page], c.idx) * 0.9) d = { page: op, idx: o.idx, tile: LineArt.mainTile(op, o.idx, cols), whole: true };
     else try { d = LineArt.soleDiff(art.pages[c.page], c.idx, o.idx, cols, op); } catch (err) { console.error(err); }
     art.diffs.set(key, d);
   }
