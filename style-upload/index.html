@@ -90,6 +90,27 @@ select.field { appearance: none; -webkit-appearance: none; padding: 9px 12px; fo
 .name-row .field { padding: 9px 12px; }
 .more { justify-self: start; font-size: 13px; font-weight: 800; color: var(--accent); padding: 8px 0 0; }
 .warn { color: #ffd27a; }
+/* The upload card goes step by step: ① parts ② soles ③ sizes, laces, buckle ④ name and 上架. */
+.step { display: flex; align-items: center; gap: 10px; margin: 6px 0 -4px; font-size: 17px; font-weight: 900; color: var(--fg); }
+.step b { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 15px; }
+.card > .step:not(:first-child) { border-top: 2px solid var(--line); padding-top: 14px; }
+/* Settings most styles never need sit folded under 進階. */
+details.adv > summary { cursor: pointer; font-size: 15px; font-weight: 900; color: var(--accent); padding: 6px 0; list-style: none; }
+details.adv > summary::before { content: "▸ "; } details.adv[open] > summary::before { content: "▾ "; }
+details.adv > summary::-webkit-details-marker { display: none; }
+details.adv[open] > summary { margin-bottom: 8px; }
+.how { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 15px; font-weight: 800; line-height: 1.4; }
+/* A field or block that still needs filling turns red, with its message right under it. */
+.field.bad { border-color: var(--bad); }
+.need { border: 2px solid var(--bad); border-radius: 14px; padding: 8px; }
+.err { margin: 6px 0 0; font-size: 14px; font-weight: 800; line-height: 1.45; color: var(--bad); }
+.err:empty { display: none; }
+/* 設定 / 排序 / 下架 / 刪除: four big buttons, each with a picture; the one that is on turns yellow. */
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tool { display: grid; justify-items: center; gap: 4px; padding: 10px 2px 8px; border-radius: 14px; border: 2px solid var(--line); background: var(--tile); color: var(--accent); font-weight: 900; font-size: 14px; }
+.tool svg { width: 26px; height: 26px; }
+.tool.on { background: #ffd27a; border-color: #ffd27a; color: #2b2a1a; box-shadow: 0 3px 0 #c99a3c; }
+.btn svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; }
 .st-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .st-card { position: relative; color: var(--fg); }
 .st-card small { color: var(--muted); font-weight: 700; }
@@ -157,7 +178,7 @@ select.field { appearance: none; -webkit-appearance: none; padding: 9px 12px; fo
 <div class="app">
   <header>
     <h1>鞋款上架 <span>店家專用</span></h1>
-    <button class="link-btn" id="openKey" type="button">設定</button>
+    <button class="link-btn" id="openKey" type="button">⚙️ 設定</button>
   </header>
   <nav class="tabs" role="tablist" id="tabs" hidden>
     <button type="button" role="tab" data-tab="swatches" aria-selected="true">色卡</button>
@@ -165,7 +186,7 @@ select.field { appearance: none; -webkit-appearance: none; padding: 9px 12px; fo
   </nav>
 
   <main>
-    <p class="note" id="trialNote" hidden>試用模式：每一步都可以試，但不會真的上架或刪除。要正式使用，請先按右上角「設定」輸入上架金鑰。</p>
+    <p class="note" id="trialNote" hidden>試用模式：不會真的上架或刪除。<br>要正式使用：按右上角 ⚙️ 設定，輸入金鑰。</p>
 
     <div class="card" id="keyCard" hidden>
       <div>
@@ -215,13 +236,17 @@ select.field { appearance: none; -webkit-appearance: none; padding: 9px 12px; fo
 
     <section id="tab-styles" style="display:grid;gap:16px" hidden>
       <label class="big wide" id="artPick"><i>📄</i>選線稿檔（PDF 或 SVG，可一次選幾個）<input id="artIn" type="file" multiple accept=".pdf,.svg,application/pdf,image/svg+xml"></label>
-      <p class="small" id="artHow">在 Illustrator 裡把可以換色的部位塗上鮮豔的顏色（紅、黃、綠、藍…），一種顏色就是一個部位，例如紅色＝前片、黃色＝後片。沒塗色的地方在網站上是白色；鞋底等其他顏色照原圖。上下兩個視圖用同樣的顏色就會算同一個部位。<br>同一雙鞋有不同鞋底的話，再畫幾雙只換了鞋底的（不用上色），放在同一個檔案裡或分成幾個檔案一起選都可以，上架時就能設成鞋底選項。<br>每雙的鞋底放進名叫「鞋底」的群組（PDF 要用名叫「鞋底」的圖層），會分得更準；沒有的話會自動比對。</p>
+      <div id="artHow">
+        <ul class="how"><li>🎨 一個顏色＝一個部位（紅＝前片、黃＝後片…）</li><li>🤍 沒塗色＝網站上是白色</li><li>👟 有不同鞋底：再畫一雙只換鞋底的，一起選</li></ul>
+        <details class="adv"><summary>更多說明</summary><p class="small">在 Illustrator 裡把可以換色的部位塗上鮮豔的顏色（紅、黃、綠、藍…），一種顏色就是一個部位。鞋底等其他顏色照原圖。上下兩個視圖用同樣的顏色就會算同一個部位。<br>不同鞋底的那幾雙不用上色，放在同一個檔案裡或分成幾個檔案一起選都可以，上架時就能設成鞋底選項。<br>每雙的鞋底放進名叫「鞋底」的群組（PDF 要用名叫「鞋底」的圖層），會分得更準；沒有的話會自動比對。</p></details>
+      </div>
 
       <div class="card" id="artCard" hidden>
         <div id="choiceWrap" hidden>
           <span class="label" id="choiceLabel"></span>
           <div class="choices" id="choices"></div>
         </div>
+        <p class="step"><b>1</b>檢查部位</p>
         <div class="stage"><svg id="artPrev" role="img" aria-label="鞋款預覽"></svg></div>
         <div class="parts" id="artParts"></div>
         <div class="dots" id="artDots"></div>
@@ -234,26 +259,37 @@ select.field { appearance: none; -webkit-appearance: none; padding: 9px 12px; fo
           <span class="label">部位名稱（客人看到的名字）</span>
           <div id="nameRows"></div>
         </div>
+        <p class="step" id="soleStep" hidden><b>2</b>鞋底</p>
         <div id="soleWrap" hidden>
           <span class="label">鞋底選項</span>
           <div id="soleRows"></div>
           <div class="parts" id="soleView"></div>
           <p class="small" id="soleNote" style="margin-top:10px"></p>
         </div>
+        <p class="step"><b class="n">3</b>尺寸、鞋帶、釦子</p>
         <div class="opts" id="artOpts"></div>
+        <p class="step"><b class="n">4</b>取名、上架</p>
         <div>
           <span class="label">鞋款名稱</span>
           <input class="field" id="artName" type="text" maxlength="60" placeholder="例如：樂福鞋 / Aika loafer" enterkeyhint="done">
+          <p class="err" id="artNameErr"></p>
         </div>
         <p class="small warn" id="artWarn" hidden></p>
         <div class="row">
-          <button class="btn" id="artRedo" type="button">換檔案</button>
-          <button class="btn primary" id="artPublish" type="button">上架</button>
+          <button class="btn" id="artRedo" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>換檔案</button>
+          <button class="btn primary" id="artPublish" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg><span>上架</span></button>
         </div>
       </div>
       <p class="status" id="artStatus"></p>
 
-      <div class="list-head"><h2>目前的鞋款</h2><div class="heads"><button class="link-btn" id="editStyles" type="button">設定</button><button class="link-btn" id="orderStyles" type="button">調整順序</button><button class="link-btn" id="hideStyles" type="button">下架</button><button class="link-btn" id="delStyles" type="button">刪除</button></div></div>
+      <div class="list-head"><h2>目前的鞋款</h2></div>
+      <div class="tools">
+        <button class="tool" id="editStyles" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>設定</span></button>
+        <button class="tool" id="orderStyles" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M4 8l4-4M4 8l4 4"/><path d="M20 16H4M20 16l-4-4M20 16l-4 4"/></svg><span>排序</span></button>
+        <button class="tool" id="hideStyles" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg><span>下架</span></button>
+        <button class="tool" id="delStyles" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span>刪除</span></button>
+      </div>
+      <p class="small" id="stTrialList" hidden>試用模式：下面是假的鞋款，隨便試，不會改到真的。</p>
       <p class="status" id="stListStatus"></p>
       <div class="st-list" id="stList"></div>
       <div class="card" id="stEdit" hidden>
@@ -303,7 +339,7 @@ const pending = [];  // swatches published from this page that the swatch site h
 function say(el, text, cls) { el.textContent = text; el.className = "status" + (cls ? " " + cls : ""); }
 function showTrial() {
   $("trialNote").hidden = !!token;
-  $("publish").textContent = $("artPublish").textContent = token ? "上架" : "上架（試用）";
+  $("publish").textContent = $("artPublish").lastChild.textContent = token ? "上架" : "上架（試用）";
 }
 
 // ---- Tabs: 色卡 and 鞋款. The tab is kept in the address (#styles) so a bookmark opens the right one. ----
@@ -317,7 +353,7 @@ $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab
 
 // ---- Upload key: entered once per phone, kept only in this browser. ----
 $("openKey").addEventListener("click", () => { $("keyCard").hidden = !$("keyCard").hidden; $("keyInput").value = token; say($("keyStatus"), ""); });
-$("keyClear").addEventListener("click", () => { token = ""; store.set("aika-upload-token", ""); $("keyInput").value = ""; showTrial(); say($("keyStatus"), "已清除，現在是試用模式。", "wait"); });
+$("keyClear").addEventListener("click", () => { token = ""; store.set("aika-upload-token", ""); $("keyInput").value = ""; showTrial(); switchStyles(); say($("keyStatus"), "已清除，現在是試用模式。", "wait"); });
 $("keySave").addEventListener("click", async () => {
   const t = $("keyInput").value.trim();
   if (!t) return say($("keyStatus"), "請貼上金鑰。", "bad");
@@ -327,7 +363,7 @@ $("keySave").addEventListener("click", async () => {
     if (!r.ok) throw new Error(r.status === 401 ? "金鑰不正確或已過期。" : "這把金鑰打不開色卡資料庫。");
     const repo = await r.json();
     if (!repo.permissions?.push) throw new Error("這把金鑰沒有寫入權限（Contents 要選 Read and write）。");
-    token = t; store.set("aika-upload-token", t); showTrial();
+    token = t; store.set("aika-upload-token", t); showTrial(); switchStyles();
     say($("keyStatus"), "已儲存，可以正式上架了 ✓", "ok");
     setTimeout(() => { $("keyCard").hidden = true; }, 1200);
   } catch (e) { say($("keyStatus"), e.message === "Failed to fetch" ? "連不上 GitHub，請確認網路。" : e.message, "bad"); }
@@ -1202,8 +1238,9 @@ function optsHtml(o, parts) {
   const mat = keys.filter(l => !hwOf(o).includes(l)).map(l => `<div class="opt-row mat"><span>部位 ${l.toUpperCase()}（${esc(parts[l])}）</span>` +
     `<select class="field" data-only="${l}" aria-label="部位 ${l.toUpperCase()} 的材質">${ONLY.map(([v, zh]) => `<option value="${v}"${(o.only[l] || "") === v ? " selected" : ""}>${zh}</option>`).join("")}</select>` +
     `<select class="field" data-up="${l}" aria-label="部位 ${l.toUpperCase()} 的花布方向">${UP.map(([v, zh]) => `<option value="${v}"${(o.up.includes(l) ? "up" : "") === v ? " selected" : ""}>${zh}</option>`).join("")}</select></div>`).join("");
-  return `<div><span class="label">尺寸範圍</span>${sizes}</div><div><span class="label">鞋帶</span>${hw[0]}</div><div><span class="label">釦子</span>${hw[1]}</div>` +
-    `<div><span class="label">材質</span>${mat}<p class="small">設成「只用皮料」或「只用布料」的部位，客人在網站上只能選那一種色卡。花布照片的上方朝右（朝鞋跟）擺；鞋跟、後片這類直立的部位可以改成朝上。不會鏡射。</p></div>`;
+  const noSize = !Object.keys(o.sizes).length;
+  return `<div${o.err && noSize ? ' class="need"' : ""}><span class="label">尺寸範圍（勾男款、女款，選從幾號到幾號）</span>${sizes}${o.err && noSize ? '<p class="err">請勾女款或男款。</p>' : ""}</div><div><span class="label">鞋帶</span>${hw[0]}</div><div><span class="label">釦子</span>${hw[1]}</div>` +
+    `<details class="adv"${o.adv ? " open" : ""}><summary>進階：材質、花布方向</summary>${mat}<p class="small">設成「只用皮料」或「只用布料」的部位，客人在網站上只能選那一種色卡。花布照片的上方朝右（朝鞋跟）擺；鞋跟、後片這類直立的部位可以改成朝上。不會鏡射。</p></details>`;
 }
 // One change in a settings block; returns false when the change was refused (it is put back).
 function optsChange(e, o, parts) {
@@ -1216,7 +1253,7 @@ function optsChange(e, o, parts) {
       // Unisex replaces women's and men's, and the other way round.
       Object.keys(o.sizes).filter(k => k !== g && (k === "unisex" || g === "unisex")).forEach(k => delete o.sizes[k]);
     }
-    else if (Object.keys(o.sizes).length > 1) delete o.sizes[g];
+    else if (o.fresh || Object.keys(o.sizes).length > 1) delete o.sizes[g];
     else { t.checked = true; return false; }
   } else if (t.matches("select[data-g]")) {
     const r = o.sizes[t.dataset.g], list = SIZE_LIST[t.dataset.g];
@@ -1460,7 +1497,8 @@ function pickChoice(i) {
   let L = 0;
   art.cols.forEach(col => { art.map[col.hex] = col.marker && L < LETTERS.length ? LETTERS[L++] : ""; });
   art.showAll = false;
-  art.active = null; art.fills = {}; art.opts = optsOf({}); art.sole = { on: {}, names: {}, view: -1 };
+  // A new style starts with no sizes ticked: the shop ticks the ones it makes.
+  art.active = null; art.fills = {}; art.opts = { ...optsOf({}), sizes: {}, fresh: true }; art.sole = { on: {}, names: {}, view: -1 };
   if (art.choices.length > 1 && art.pages.length < 2) $("artName").value = "";
   else if (!$("artName").value || art.choices.some(x => x.base === $("artName").value)) $("artName").value = c.base;
   renderArt();
@@ -1541,7 +1579,9 @@ function solesData() {
 }
 function renderSoles() {
   const others = soleOthers();
-  $("soleWrap").hidden = !others.length;
+  $("soleWrap").hidden = $("soleStep").hidden = !others.length;
+  // Steps after 鞋底 move up one when there are no sole options.
+  document.querySelectorAll("#artCard .step b.n").forEach((b, i) => { b.textContent = i + (others.length ? 3 : 2); });
   if (!others.length) return;
   const anyOn = others.some(k => art.sole.on[k] && soleDiffOf(k));
   const row = (k, chip, label, ok) => `<div class="sole-row${ok ? "" : " off"}"><span class="chip" style="${chip}"></span>${label}` +
@@ -1591,6 +1631,10 @@ function renderArtOpts() {
   $("artOpts").innerHTML = optsHtml(art.opts, parts);
 }
 $("artOpts").addEventListener("change", e => { if (art) { optsChange(e, art.opts, currentStyle().parts); renderArtOpts(); } });
+// Remember whether 進階 is open, since every change redraws the settings.
+$("artOpts").addEventListener("toggle", e => { if (art && e.target.matches("details.adv")) art.opts.adv = e.target.open; }, true);
+$("stEditOpts").addEventListener("toggle", e => { if (stEditing && e.target.matches("details.adv")) stEditing.opts.adv = e.target.open; }, true);
+$("artName").addEventListener("input", () => { $("artName").classList.remove("bad"); $("artNameErr").textContent = ""; });
 $("choices").addEventListener("click", e => { const b = e.target.closest("[data-ch]"); if (b) pickChoice(+b.dataset.ch); });
 $("mapRows").addEventListener("change", e => { const s = e.target.closest("[data-hex]"); if (s) { art.map[s.dataset.hex] = s.value; renderArt(); } });
 $("moreCols").addEventListener("click", () => { art.showAll = !art.showAll; renderArt(); });
@@ -1604,11 +1648,13 @@ $("artRedo").addEventListener("click", () => { art = null; $("artCard").hidden =
 $("artPublish").addEventListener("click", async () => {
   if (!art) return;
   const name = cleanName($("artName").value);
-  if (!name) { $("artName").focus(); return say($("artStatus"), "請先輸入鞋款名稱。", "bad"); }
+  const nameErr = t => { $("artName").classList.add("bad"); $("artNameErr").textContent = t; $("artName").focus(); say($("artStatus"), ""); };
+  if (!Object.keys(art.opts.sizes).length) { art.opts.err = true; renderArtOpts(); $("artOpts").scrollIntoView({ block: "center" }); return say($("artStatus"), ""); }
+  if (!name) return nameErr("請填鞋款名稱。");
   const st = currentStyle();
   if (!Object.keys(st.parts).length) return say($("artStatus"), "請至少把一種顏色設成部位。", "bad");
   if (Object.keys(st.parts).length <= hwOf(art.opts).length) return say($("artStatus"), "鞋帶、釦子以外至少要有一個可換色的部位。", "bad");
-  if ([...STYLE_LIST, ...STYLE_OFF, ...stPending].some(s => s.name === name)) return say($("artStatus"), `已經有叫「${name}」的鞋款，請換個名字。`, "bad");
+  if ([...STYLE_LIST, ...STYLE_OFF, ...stPending].some(s => s.name === name)) return nameErr(`已經有叫「${name}」的鞋款，請換個名字。`);
   const soles = soleList();
   if (soles.some(s => !s.name)) return say($("artStatus"), "請幫每個鞋底取名字（例如 Coffee、Beige、登山底）。", "bad");
   if (new Set(soles.map(s => s.name)).size < soles.length) return say($("artStatus"), "鞋底的名字不能重複。", "bad");
@@ -1636,7 +1682,7 @@ $("artPublish").addEventListener("click", async () => {
     say($("artStatus"), err.message === "Failed to fetch" ? "連不上 GitHub，請確認網路後再按一次。" : err.message, "bad");
   } finally { $("artPublish").disabled = $("artRedo").disabled = false; }
 });
-function closeArt() { art = null; $("artCard").hidden = true; $("artPick").hidden = false; $("artHow").hidden = false; $("artName").value = ""; }
+function closeArt() { art = null; $("artCard").hidden = true; $("artPick").hidden = false; $("artHow").hidden = false; $("artName").value = ""; $("artName").classList.remove("bad"); $("artNameErr").textContent = ""; }
 const b64utf8 = s => { const b = new TextEncoder().encode(s); let out = ""; for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(out); };
 
 // ---- The styles customers see now (styles.json on the swatch site), plus uploads still being published. ----
@@ -1644,7 +1690,45 @@ const b64utf8 = s => { const b = new TextEncoder().encode(s); let out = ""; for 
 let STYLE_LIST = [], STYLE_OFF = [], stylesLoaded = false, trialList = false, stWatch = null;
 const stPending = [], stRemoving = new Set(), stHiding = new Set(), stShowing = new Set();
 let stMode = "", stArmed = null, newOrder = null;  // stMode: "" | "edit" | "order" | "hide" | "delete"
+// 試用模式 (no key): the list shows made-up styles drawn from plain shapes (triangles, squares, a circle), never the
+// shop's real ones, so 設定 / 排序 / 下架 / 刪除 can be tried without worry. Saving or clearing the key switches lists.
+function demoStyles() {
+  const line = 'stroke="#111" stroke-width="4" stroke-linejoin="round"';
+  const sole = (d, fill = "#d9c6a5") => `<path d="${d}" fill="${fill}" ${line}/>`;
+  const part = (part, d) => ({ part, d, stroke: "#111", sw: 4 });
+  const st = (id, name, parts, items, more) => ({ id, name, parts, viewBox: "0 0 400 300", bb: [0, 0, 400, 300], defs: "", items, sizes: { women: ["34.5", "42"] }, demo: true, ...more });
+  const on = [
+    st("demo-tri", "三角鞋 / Triangle", { a: "Front", b: "Rear" },
+      [part("a", "M40 220 L200 110 L200 220 Z"), part("b", "M200 110 H350 V220 H200 Z"), sole("M30 220 H360 V246 H30 Z")],
+      { soles: [{ name: "Beige" }, { name: "Coffee" }] }),
+    st("demo-sq", "方塊鞋 / Square", { a: "Front", b: "Middle", c: "Back" },
+      [part("a", "M50 120 H160 V220 H50 Z"), part("b", "M160 120 H270 V220 H160 Z"), part("c", "M270 120 H350 V220 H270 Z"), sole("M40 220 H360 V246 H40 Z", "#6b4a35")],
+      { sizes: { women: ["35", "42"], men: ["39", "45"] }, whole: true }),
+    st("demo-circle", "圓頭鞋 / Circle", { a: "Toe", b: "Rear" },
+      [part("b", "M150 110 H350 V220 H150 Z"), part("a", "M40 220 A85 85 0 0 1 210 220 Z"), sole("M30 220 H360 V246 H30 Z")],
+      { sizes: { men: ["38.5", "45"] } }),
+    st("demo-heel", "三角高跟 / Triangle High-Heel", { a: "Front", b: "Rear", c: "Heel" },
+      [part("a", "M40 232 L240 110 V200 Z"), part("b", "M240 110 H346 V200 H240 Z"), part("c", "M310 214 H346 V264 H318 Z"), sole("M30 232 L240 200 H352 V214 H244 L40 248 Z")]),
+    st("demo-lace", "菱形綁帶鞋 / Diamond Lace-up", { a: "Front", b: "Rear", c: "Laces" },
+      [part("a", "M40 220 L170 120 H230 V220 Z"), part("b", "M230 120 H350 V220 H230 Z"), part("c", "M200 100 L230 130 L200 160 L170 130 Z"), sole("M30 220 H360 V246 H30 Z")],
+      { lace: "c" })
+  ];
+  const off = [st("demo-trap", "梯形鞋 / Trapezoid", { a: "Front", b: "Rear" },
+    [part("a", "M60 220 L110 130 H200 V220 Z"), part("b", "M200 130 H310 L340 220 H200 Z"), sole("M40 220 H360 V246 H40 Z")])];
+  return { on, off };
+}
+// Saving or clearing the key: show the shop's real styles, or the made-up ones.
+function switchStyles() {
+  trialList = false; stylesLoaded = false; STYLE_LIST = []; STYLE_OFF = []; stMode = ""; stArmed = null; newOrder = null;
+  if (!$("tab-styles").hidden) loadStyles();
+}
 async function loadStyles() {
+  $("stTrialList").hidden = !!token;
+  if (!token) {
+    if (!trialList) { const d = demoStyles(); STYLE_LIST = d.on; STYLE_OFF = d.off; trialList = true; }
+    stylesLoaded = true; $("stListNote").textContent = "";
+    return renderStyleList();
+  }
   try {
     const [r, h] = await Promise.all([fetch(SITE + "styles.json", { cache: "no-store" }), fetch(SITE + "styles-hidden.json", { cache: "no-store" })]);
     if (h.ok && !trialList) STYLE_OFF = await h.json();
@@ -1684,10 +1768,13 @@ function renderStyleList() {
   $("stOffList").innerHTML = STYLE_OFF.map((s, i) => card(s, i, false, true)).join("");
   $("stOffWrap").hidden = !STYLE_OFF.length;
   $("orderBar").hidden = stMode !== "order";
-  $("orderStyles").textContent = stMode === "order" ? "取消" : "調整順序";
-  $("delStyles").textContent = stMode === "delete" ? "完成" : "刪除";
-  $("hideStyles").textContent = stMode === "hide" ? "完成" : "下架";
-  $("editStyles").textContent = stMode === "edit" ? "完成" : "設定";
+  // The tool that is on turns yellow with a ✓ (排序 says 取消: its 儲存順序 button saves).
+  [["editStyles", "edit", "設定", "完成"], ["orderStyles", "order", "排序", "取消"], ["hideStyles", "hide", "下架", "完成"], ["delStyles", "delete", "刪除", "完成"]].forEach(([id, m, word, done]) => {
+    const b = $(id), on = stMode === m;
+    if (!b.dataset.icon) b.dataset.icon = b.querySelector("svg").outerHTML;
+    b.classList.toggle("on", on);
+    b.innerHTML = (on ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>' : b.dataset.icon) + `<span>${on ? done : word}</span>`;
+  });
   if (!list.length && !stPending.length && !$("stListNote").textContent) $("stListNote").textContent = "還沒有鞋款。";
 }
 // ---- 設定: change an uploaded style's size range and laces (rewrites its styles/<id>.json). ----
@@ -1695,7 +1782,7 @@ let stEditing = null;  // { id, name, parts, opts }
 const stSaving = new Map();  // id -> settings sent, until the site shows them
 $("editStyles").addEventListener("click", () => {
   stMode = stMode === "edit" ? "" : "edit"; stArmed = null; newOrder = null; closeStEdit();
-  say($("stListStatus"), stMode === "edit" ? "點一個鞋款，改它的尺寸範圍、鞋帶和材質。" : "", "wait");
+  say($("stListStatus"), stMode === "edit" ? "點一個鞋款：改尺寸、鞋帶、材質。" : "", "wait");
   renderStyleList();
 });
 function closeStEdit() { stEditing = null; $("stEdit").hidden = true; }
@@ -1733,18 +1820,18 @@ $("stEditSave").addEventListener("click", async () => {
 $("orderStyles").addEventListener("click", () => {
   stMode = stMode === "order" ? "" : "order"; stArmed = null; closeStEdit();
   newOrder = stMode === "order" ? STYLE_LIST.map(s => s.id) : null;
-  say($("stListStatus"), stMode === "order" ? "用 ◀ ▶ 移動，排好後按「儲存順序」。網站上的鞋款會照這個順序排。" : "", "wait");
+  say($("stListStatus"), stMode === "order" ? "用 ◀ ▶ 移動，好了按「儲存順序」。" : "", "wait");
   renderStyleList();
 });
 $("orderCancel").addEventListener("click", () => { stMode = ""; newOrder = null; say($("stListStatus"), ""); renderStyleList(); });
 $("delStyles").addEventListener("click", () => {
   stMode = stMode === "delete" ? "" : "delete"; stArmed = null; newOrder = null; closeStEdit();
-  say($("stListStatus"), stMode === "delete" ? "按鞋款右上角的 ×，再按一次確認，就會永久刪除（檔案也會刪掉）。" : "", "wait");
+  say($("stListStatus"), stMode === "delete" ? "點 ×，再點一次＝永久刪除。" : "", "wait");
   renderStyleList();
 });
 $("hideStyles").addEventListener("click", () => {
   stMode = stMode === "hide" ? "" : "hide"; stArmed = null; newOrder = null; closeStEdit();
-  say($("stListStatus"), stMode === "hide" ? "按鞋款上的「下架」，客人就看不到這款，檔案會留著，之後可以再上架。" : "", "wait");
+  say($("stListStatus"), stMode === "hide" ? "點「下架」：客人看不到，檔案留著。" : "", "wait");
   renderStyleList();
 });
 const stFail = err => err.message === "Failed to fetch" ? "連不上 GitHub，請確認網路後再試一次。" : err.message;
