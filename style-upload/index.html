@@ -41,11 +41,13 @@ main { padding: 16px; display: grid; gap: 16px; }
 .field { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--tile); color: var(--fg); font: inherit; font-size: 16px; font-weight: 700; }
 .row { display: flex; gap: 10px; }
 /* The publish buttons stay at the bottom of the screen while the style card is open. */
-.row.stick { position: sticky; bottom: 0; z-index: 5; background: var(--panel); margin: 0 -14px -14px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 2px solid var(--line); border-radius: 0 0 16px 16px; }
-.card-prev { width: 50%; min-width: 150px; background: #fff; border-radius: 12px; padding: 8px; box-sizing: border-box; color: #111; text-align: center; }
+.stick { display: flex; gap: 10px; align-items: stretch; position: sticky; bottom: 0; z-index: 5; background: var(--panel); margin: 0 -14px -14px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 2px solid var(--line); border-radius: 0 0 16px 16px; }
+.stick-btns { flex: 1; display: grid; gap: 8px; min-width: 0; }
+.stick-btns .btn { width: 100%; }
+.card-prev[hidden] { display: none; }
+.card-prev { width: 118px; flex: none; background: #fff; border-radius: 12px; padding: 4px; box-sizing: border-box; color: #111; text-align: center; }
 .card-prev img { width: 100%; aspect-ratio: 4 / 3; display: block; }
-.card-prev b { display: block; font-size: 13px; margin-top: 4px; min-height: 1.2em; overflow-wrap: anywhere; }
-.opt-row .hidden-sel { visibility: hidden; }
+.card-prev b { display: block; font-size: 11px; line-height: 1.25; margin-top: 4px; min-height: 1.2em; overflow-wrap: anywhere; }
 .hw-pic { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
 .hw-pic svg { width: 44px; height: 30px; flex: none; }
 .btn { flex: 1; padding: 12px; border-radius: 14px; border: 2px solid var(--line); font-weight: 900; font-size: 15px; }
@@ -126,9 +128,11 @@ details.adv[open] > summary { margin-bottom: 8px; }
 .st-card.gone { opacity: .45; }
 .st-card.armed { border-color: var(--bad); }
 .st-card .x { position: absolute; top: -8px; right: -8px; min-width: 26px; height: 26px; border-radius: 99px; background: var(--bad); color: #fff; font-size: 14px; line-height: 26px; font-weight: 900; padding: 0 7px; box-sizing: border-box; }
-.st-card .move { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.st-card .move button { padding: 6px; border-radius: 10px; border: 2px solid var(--line); font-weight: 900; }
-.st-card .move button:disabled { opacity: .3; }
+.st-card.sortable { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.st-card.sortable.moved { border-color: var(--accent); }
+.st-card.lifted { opacity: .25; }
+.st-card.drag-ghost { position: fixed; z-index: 30; pointer-events: none; transform-origin: 0 0; box-shadow: 0 10px 24px rgba(0,0,0,.55); border-color: var(--accent); }
+.st-card .thumb img, .st-card .thumb svg { width: 100%; height: 100%; display: block; }
 .heads { display: flex; gap: 14px; }
 /* Per-style settings: size ranges (women / men) and whether the shoe has laces or a buckle. */
 .opt-row { display: grid; grid-template-columns: 92px 1fr auto 1fr; gap: 8px; align-items: center; }
@@ -284,11 +288,13 @@ details.adv[open] > summary { margin-bottom: 8px; }
           <p class="small">中文 / English，客人在網站上看到的就是這個名字。</p>
           <p class="err" id="artNameErr"></p>
         </div>
-        <div id="cardWrap"><span class="label">客人看到的鞋款卡片</span><div class="card-prev"><img id="cardImg" alt=""><b id="cardName"></b></div></div>
         <p class="small warn" id="artWarn" hidden></p>
-        <div class="row stick">
+        <div class="stick">
+          <div class="card-prev" id="cardWrap"><img id="cardImg" alt="客人看到的鞋款卡片"><b id="cardName"></b></div>
+          <div class="stick-btns">
           <button class="btn" id="artRedo" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>換檔案</button>
           <button class="btn primary" id="artPublish" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg><span>上架</span></button>
+        </div>
         </div>
       </div>
       <p class="status" id="artStatus"></p>
@@ -308,7 +314,7 @@ details.adv[open] > summary { margin-bottom: 8px; }
         <div class="opts" id="stEditOpts"></div>
         <div class="row"><button class="btn" id="stEditCancel" type="button">取消</button><button class="btn primary" id="stEditSave" type="button">儲存設定</button></div>
       </div>
-      <div class="row" id="orderBar" hidden><button class="btn" id="orderCancel" type="button">取消</button><button class="btn primary" id="orderSave" type="button">儲存順序</button></div>
+      
       <p class="small" id="stListNote"></p>
       <div id="stOffWrap" hidden>
         <h2>已下架 <span class="small">客人看不到，檔案還在，按「上架」就回來</span></h2>
@@ -394,6 +400,8 @@ $("kinds").addEventListener("click", e => {
   $("kinds").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
 });
 const cleanName = s => s.replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "");
+// A style's name is not a file name, so it keeps "中文 / English" (cleanName would turn the slash into a space).
+const styleName = s => s.replace(/[\\:*?"<>|#%\u0000-\u001f]/g, " ").replace(/\s*\/\s*/g, " / ").replace(/\s+/g, " ").trim().replace(/^[\s/]+|[\s/]+$/g, "");
 
 // ---- The chosen square becomes a 1024 px JPEG (the size the swatch site keeps, shown on the shoe as 30 x 30 cm). ----
 function setShot(src, sx, sy, side) {
@@ -1239,8 +1247,8 @@ function optsHtml(o, parts) {
   const sizes = Object.entries(SIZE_LIST).map(([g, list]) => {
     const r = o.sizes[g], pick = cur => list.filter(v => !o.whole || isWhole(v)).map(v => `<option${v === cur ? " selected" : ""}>${v}</option>`).join("");
     return `<div class="opt-row"><label class="check"><input type="checkbox" data-g="${g}"${r ? " checked" : ""}>${SIZE_ZH[g]}</label>` +
-      `<select class="field${r ? "" : " hidden-sel"}" data-g="${g}" data-end="0" aria-label="${SIZE_ZH[g]}最小尺寸"${r ? "" : ' disabled'}>${pick(r ? r[0] : list[0])}</select><span${r ? "" : ' class="hidden-sel"'}>到</span>` +
-      `<select class="field${r ? "" : " hidden-sel"}" data-g="${g}" data-end="1" aria-label="${SIZE_ZH[g]}最大尺寸"${r ? "" : ' disabled'}>${pick(r ? r[1] : list[list.length - 1])}</select></div>`;
+      `<select class="field" data-g="${g}" data-end="0" aria-label="${SIZE_ZH[g]}最小尺寸"${r ? "" : " disabled"}>${pick(r ? r[0] : list[0])}</select><span>到</span>` +
+      `<select class="field" data-g="${g}" data-end="1" aria-label="${SIZE_ZH[g]}最大尺寸"${r ? "" : " disabled"}>${pick(r ? r[1] : list[list.length - 1])}</select></div>`;
   }).join("") + `<div class="opt-row one"><label class="check"><input type="checkbox" data-whole${o.whole ? " checked" : ""}>只有整號（沒有半號）</label></div>`;
   const keys = Object.keys(parts);
   const hw = HW.map(({ k, zh }) => {
@@ -1249,7 +1257,7 @@ function optsHtml(o, parts) {
       (o[k] ? `<span>${zh}是</span><select class="field" data-hwpart="${k}" aria-label="${zh}是哪個部位">${free.map(l => `<option value="${l}"${l === o[k] ? " selected" : ""}>部位 ${l.toUpperCase()}（${esc(parts[l])}）</option>`).join("")}</select>` : "") + `</div>` +
       (k === "lace" && o.lace ? `<div class="opt-row colours"><span>鞋帶顏色</span>${Object.entries(LACE_COLOURS).map(([n, [zh, hex]]) =>
         `<label class="check"><input type="checkbox" data-lacec="${n}"${lacesOf(o).includes(n) ? " checked" : ""}><i class="dot" style="background:${hex}"></i>${zh} ${n}</label>`).join("")}</div>` : "") +
-      (o[k] ? `<p class="small">${k === "lace" ? "網站上會變成「選擇鞋帶」，只能選上面勾的顏色。" : "網站上會變成「選擇釦子」（金、銀、黑）。"}</p>`
+      (o[k] ? (k === "lace" ? "" : `<p class="small">網站上會變成「選擇釦子」（金、銀、黑）。</p>`)
         : `<p class="hw-pic">${HW_PIC[k]}<span>${keys.length > 1 ? `${zh}塗一個顏色 → 勾「有${zh}」` : `${zh}也要塗一個顏色（至少兩個部位）`}</span></p>`);
   });
   const mat = keys.filter(l => !hwOf(o).includes(l)).map(l => `<div class="opt-row mat"><span>部位 ${l.toUpperCase()}（${esc(parts[l])}）</span>` +
@@ -1257,7 +1265,7 @@ function optsHtml(o, parts) {
     `<select class="field" data-up="${l}" aria-label="部位 ${l.toUpperCase()} 的花布方向">${UP.map(([v, zh]) => `<option value="${v}"${(o.up.includes(l) ? "up" : "") === v ? " selected" : ""}>${zh}</option>`).join("")}</select></div>`).join("");
   const noSize = !Object.keys(o.sizes).length;
   return `<div${o.err && noSize ? ' class="need"' : ""}><span class="label">尺寸範圍（勾女款、男款或中性款，選從幾號到幾號）</span>${sizes}${o.err && noSize ? '<p class="err">請勾女款、男款或中性款。</p>' : ""}</div><div><span class="label">鞋帶</span>${hw[0]}</div><div><span class="label">釦子</span>${hw[1]}</div>` +
-    `<details class="adv"${o.adv ? " open" : ""}><summary>進階：材質、花布方向</summary>${mat}<p class="small">設成「只用皮料」或「只用布料」的部位，客人在網站上只能選那一種色卡。花布照片的上方朝右（朝鞋跟）擺；鞋跟、後片這類直立的部位可以改成朝上。不會鏡射。</p></details>`;
+    `<details class="adv"${o.adv ? " open" : ""}><summary>進階：材質、花布方向</summary>${mat}</details>`;
 }
 // One change in a settings block; returns false when the change was refused (it is put back).
 function optsChange(e, o, parts) {
@@ -1317,7 +1325,8 @@ function artMarkup(st, prefix, fills, active) {
   }).join("");
   return `<defs>${(st.defs || "").replaceAll("__P__", prefix)}${defs}</defs><g pointer-events="none">${body}${outline}</g>`;
 }
-const thumbSvg = (st, prefix) => `<svg viewBox="${st.viewBox}">${artMarkup(st, prefix, {})}</svg>`;
+// The list shows each style's card picture: the saved one, or drawn the same way (top view over side view).
+const thumbSvg = (st, prefix) => st.thumb ? `<img src="${st.thumb}" alt="">` : cardSvg(st, prefix).replace(/ width="480" height="360"/, "");
 
 // ---- Made here once, so customers' phones don't have to (AIKA PLAY uses them when a style has them) ----
 // st.seen: for each part shape (by item), the edge of what can be seen of it (its shape minus everything painted over
@@ -1431,19 +1440,26 @@ function cardViews(st) {
   const top = extent(-Infinity, cuts[0]), side = extent(cuts[cuts.length - 1], Infinity);
   return top && side ? { top, side } : null;
 }
-async function thumbOf(st) {
-  const W = 480, H = 360, fills = { ...(st.lace ? { [st.lace]: LACE_COLOURS[lacesOf(st)[0]][1] } : {}), ...(st.buckle ? { [st.buckle]: "url(#th-buckle)" } : {}) };
-  const gold = `<linearGradient id="th-buckle" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="9" y2="9" spreadMethod="reflect"><stop offset="0" stop-color="#8a6a22"/><stop offset=".55" stop-color="#e8cf7a"/><stop offset="1" stop-color="#a7842f"/></linearGradient>`;
-  const v = cardViews(st);
-  let body = `<svg viewBox="${st.viewBox}" width="${W}" height="${H}">${artMarkup(st, "th", fills)}</svg>`;
+// The style card picture (as AIKA PLAY shows it): the right top view over the side view, all parts white, first lace
+// colour, gold buckle. pre keeps the ids apart when several cards are on one page.
+const viewsCache = new WeakMap();
+function cardSvg(st, pre) {
+  const W = 480, H = 360, fills = { ...(st.lace ? { [st.lace]: LACE_COLOURS[lacesOf(st)[0]][1] } : {}), ...(st.buckle ? { [st.buckle]: `url(#${pre}-buckle)` } : {}) };
+  const gold = `<linearGradient id="${pre}-buckle" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="9" y2="9" spreadMethod="reflect"><stop offset="0" stop-color="#8a6a22"/><stop offset=".55" stop-color="#e8cf7a"/><stop offset="1" stop-color="#a7842f"/></linearGradient>`;
+  if (!viewsCache.has(st)) viewsCache.set(st, cardViews(st));
+  const v = viewsCache.get(st);
+  let body = `<svg viewBox="${st.viewBox}" width="${W}" height="${H}">${artMarkup(st, pre + "t", fills)}</svg>`;
   if (v) {
     const pad = 3, bw = b => b.x1 - b.x0 + 2 * pad, bh = b => b.y1 - b.y0 + 2 * pad, gap = 0.06;
     const s = Math.min(W * 0.96 / Math.max(bw(v.top), bw(v.side)), H * 0.96 / (bh(v.top) + bh(v.side)) / (1 + gap));
     const h1 = bh(v.top) * s, h2 = bh(v.side) * s, y1 = (H - h1 - h2 - (h1 + h2) * gap) / 2;
     const view = (b, y, h, p) => `<svg x="${(W - bw(b) * s) / 2}" y="${y}" width="${bw(b) * s}" height="${h}" viewBox="${b.x0 - pad} ${b.y0 - pad} ${bw(b)} ${bh(b)}">${artMarkup(st, p, fills)}</svg>`;
-    body = view(v.top, y1, h1, "th") + view(v.side, y1 + h1 + (h1 + h2) * gap, h2, "ts");
+    body = view(v.top, y1, h1, pre + "t") + view(v.side, y1 + h1 + (h1 + h2) * gap, h2, pre + "s");
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${gold}</defs>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${gold}</defs>${body}</svg>`;
+}
+async function thumbOf(st) {
+  const W = 480, H = 360, svg = cardSvg(st, "th");
   const img = new Image();
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   await img.decode();
@@ -1525,7 +1541,7 @@ const partName = l => art.names[l] ?? (DEFAULT_PART[l] || "Part " + l.toUpperCas
 function currentStyle(src) {
   const c = art.choices[art.at];
   return LineArt.build(src ? src.page : art.pages[c.page], src ? src.idx : c.idx, Object.fromEntries(Object.entries(art.map).filter(([, v]) => v)),
-    { name: cleanName($("artName").value) || "（未命名）", parts: Object.fromEntries(usedParts().map(l => [l, partName(l).trim() || l.toUpperCase()])) });
+    { name: styleName($("artName").value) || "（未命名）", parts: Object.fromEntries(usedParts().map(l => [l, partName(l).trim() || l.toUpperCase()])) });
 }
 
 function renderArt() {
@@ -1663,7 +1679,7 @@ function renderCard() {
   cardTimer = setTimeout(async () => {
     if (!art) return;
     const run = ++cardRun, st = currentStyle();
-    $("cardName").textContent = cleanName($("artName").value) || "（還沒取名）";
+    $("cardName").textContent = styleName($("artName").value) || "（還沒取名）";
     $("cardWrap").hidden = !Object.keys(st.parts).length;
     if ($("cardWrap").hidden) return;
     try { const src = await thumbOf({ ...st, ...settingsOf(art.opts, st.parts), ...(art.choices[art.at].views > 2 ? { views: art.choices[art.at].views } : {}) }); if (run === cardRun && art) $("cardImg").src = src; } catch {}
@@ -1683,7 +1699,7 @@ $("artRedo").addEventListener("click", () => { art = null; $("artCard").hidden =
 
 $("artPublish").addEventListener("click", async () => {
   if (!art) return;
-  const name = cleanName($("artName").value);
+  const name = styleName($("artName").value);
   const nameErr = t => { $("artName").classList.add("bad"); $("artNameErr").textContent = t; $("artName").focus(); say($("artStatus"), ""); };
   if (!Object.keys(art.opts.sizes).length) { art.opts.err = true; renderArtOpts(); $("artOpts").scrollIntoView({ block: "center" }); return say($("artStatus"), ""); }
   if (!name) return nameErr("請填鞋款名稱。");
@@ -1796,16 +1812,15 @@ function renderStyleList() {
       : isOff ? `<button class="act up" type="button" data-show="${s.id}">上架</button>`
       : stMode === "hide" ? `<button class="act" type="button" data-hide="${s.id}">下架</button>` : "";
     const edit = stMode === "edit" && !isNew && !busy && !isOff;
-    const move = stMode === "order" && !isNew && !isOff ? `<div class="move"><button type="button" data-mv="${i}" data-d="-1" aria-label="往前"${i ? "" : " disabled"}>◀</button><button type="button" data-mv="${i}" data-d="1" aria-label="往後"${i < list.length - 1 ? "" : " disabled"}>▶</button></div>` : "";
+    const sortable = stMode === "order" && !isNew && !isOff, lifted = sortable && stDrag?.on && stDrag.id === s.id;
     const info = isNew || stShowing.has(s.id) ? "上架中…" : gone ? "刪除中…" : stHiding.has(s.id) ? "下架中…" : stSaving.has(s.id) ? "設定更新中…" : Object.entries(s.parts).map(([k, n]) => esc(n) + (k === s.lace ? "（鞋帶）" : k === s.buckle ? "（釦子）" : "")).join("・") + "<br>" + sizeText(s.sizes, s.whole) + (s.soles ? "<br>鞋底：" + s.soles.map(x => esc(x.name)).join("・") : "");
-    return `<${edit ? `button type="button" data-edit="${s.id}"` : "div"} class="st-card${isNew ? " new" : ""}${busy ? " gone" : ""}${armed ? " armed" : ""}${stEditing && stEditing.id === s.id ? " editing" : ""}"><div class="thumb">${thumbSvg(s, "st" + s.id)}</div>${x}${esc(s.name)}<small>${info}${s.trial ? "（試用）" : ""}</small>${move}</${edit ? "button" : "div"}>`;
+    return `<${edit ? `button type="button" data-edit="${s.id}"` : "div"} ${sortable ? `data-sid="${s.id}" ` : ""}class="st-card${sortable ? " sortable" : ""}${sortable && stMoved.has(s.id) ? " moved" : ""}${lifted ? " lifted" : ""}${isNew ? " new" : ""}${busy ? " gone" : ""}${armed ? " armed" : ""}${stEditing && stEditing.id === s.id ? " editing" : ""}"><div class="thumb">${thumbSvg(s, "st" + s.id)}</div>${x}${esc(s.name)}<small>${info}${s.trial ? "（試用）" : ""}</small></${edit ? "button" : "div"}>`;
   };
   $("stList").innerHTML = list.map((s, i) => card(s, i, false)).join("") + stPending.map(s => card(s, 0, true)).join("");
   $("stOffList").innerHTML = STYLE_OFF.map((s, i) => card(s, i, false, true)).join("");
   $("stOffWrap").hidden = !STYLE_OFF.length;
-  $("orderBar").hidden = stMode !== "order";
-  // The tool that is on turns yellow with a ✓ (排序 says 取消: its 儲存順序 button saves).
-  [["editStyles", "edit", "設定", "完成"], ["orderStyles", "order", "排序", "取消"], ["hideStyles", "hide", "下架", "完成"], ["delStyles", "delete", "刪除", "完成"]].forEach(([id, m, word, done]) => {
+  // The tool that is on turns yellow with a ✓ and 完成 (leaving 排序 saves the new order, like the swatch page).
+  [["editStyles", "edit", "設定", "完成"], ["orderStyles", "order", "排序", "完成"], ["hideStyles", "hide", "下架", "完成"], ["delStyles", "delete", "刪除", "完成"]].forEach(([id, m, word, done]) => {
     const b = $(id), on = stMode === m;
     if (!b.dataset.icon) b.dataset.icon = b.querySelector("svg").outerHTML;
     b.classList.toggle("on", on);
@@ -1817,6 +1832,7 @@ function renderStyleList() {
 let stEditing = null;  // { id, name, parts, opts }
 const stSaving = new Map();  // id -> settings sent, until the site shows them
 $("editStyles").addEventListener("click", () => {
+  if (stMode === "order") leaveOrder();
   stMode = stMode === "edit" ? "" : "edit"; stArmed = null; newOrder = null; closeStEdit();
   say($("stListStatus"), stMode === "edit" ? "點一個鞋款：改尺寸、鞋帶、材質。" : "", "wait");
   renderStyleList();
@@ -1854,18 +1870,105 @@ $("stEditSave").addEventListener("click", async () => {
   finally { $("stEditSave").disabled = false; }
 });
 $("orderStyles").addEventListener("click", () => {
-  stMode = stMode === "order" ? "" : "order"; stArmed = null; closeStEdit();
-  newOrder = stMode === "order" ? STYLE_LIST.map(s => s.id) : null;
-  say($("stListStatus"), stMode === "order" ? "用 ◀ ▶ 移動，好了按「儲存順序」。" : "", "wait");
+  if (stMode === "order") return leaveOrder();
+  stMode = "order"; stArmed = null; closeStEdit(); stMoved.clear();
+  newOrder = STYLE_LIST.map(s => s.id);
+  say($("stListStatus"), "按住鞋款，拖到新位置。好了按黃色的 ✓ 完成。", "wait");
   renderStyleList();
 });
-$("orderCancel").addEventListener("click", () => { stMode = ""; newOrder = null; say($("stListStatus"), ""); renderStyleList(); });
+// Leaving 排序 (完成, or another tool) saves the order when something was moved.
+function leaveOrder() {
+  const ids = newOrder, changed = stMoved.size > 0;
+  stDragEnd(); stMode = ""; newOrder = null; stMoved.clear();
+  say($("stListStatus"), "");
+  if (changed && ids) return saveStOrder(ids);
+  renderStyleList();
+}
+// Drag to sort, the same way as the swatch page: press and hold a style (a moment on a phone, so a quick swipe still
+// scrolls the page), then drag it to its new place. Near the top or bottom of the screen the page scrolls along.
+let stDrag = null;
+const stMoved = new Set();
+const stSortCard = t => stMode === "order" && t.closest?.(".st-card.sortable[data-sid]");
+const stCardEl = id => document.querySelector(`.st-card.sortable[data-sid="${CSS.escape(id)}"]`);
+function stDragBegin() {
+  if (!stDrag) return;
+  const el = stCardEl(stDrag.id); if (!el) return stDragEnd();
+  const r = el.getBoundingClientRect(), g = el.cloneNode(true);
+  g.className = "st-card drag-ghost"; g.removeAttribute("data-sid");
+  Object.assign(g.style, { width: r.width + "px", left: r.left + "px", top: r.top + "px" });
+  stDrag.dx = stDrag.x - r.left; stDrag.dy = stDrag.y - r.top;
+  document.body.append(g); stDrag.ghost = g; stDrag.on = true;
+  navigator.vibrate?.(12);
+  el.classList.add("lifted"); stDragMove(stDrag.x, stDrag.y);
+  const scroll = () => {
+    if (!stDrag?.on) return;
+    const edge = 90, y = stDrag.y, v = y < edge ? -(edge - y) / 6 : y > innerHeight - edge ? (y - innerHeight + edge) / 6 : 0;
+    if (v) { scrollBy(0, v); stDragOver(stDrag.x, stDrag.y); }
+    stDrag.raf = requestAnimationFrame(scroll);
+  };
+  stDrag.raf = requestAnimationFrame(scroll);
+}
+function stDragMove(x, y) {
+  stDrag.x = x; stDrag.y = y;
+  if (!stDrag.on) return;
+  stDrag.ghost.style.transform = `translate(${x - stDrag.dx - parseFloat(stDrag.ghost.style.left)}px, ${y - stDrag.dy - parseFloat(stDrag.ghost.style.top)}px) scale(1.05)`;
+  stDragOver(x, y);
+}
+function stDragOver(x, y) {
+  const over = document.elementFromPoint(x, y)?.closest(".st-card.sortable[data-sid]");
+  if (!over || over.dataset.sid === stDrag.id || !newOrder) return;
+  const i = newOrder.indexOf(stDrag.id), j = newOrder.indexOf(over.dataset.sid);
+  if (i < 0 || j < 0) return;
+  newOrder.splice(i, 1); newOrder.splice(j, 0, stDrag.id);
+  stMoved.add(stDrag.id);
+  // Move the card itself instead of redrawing the list, so the finger stays on a card that is still on the page.
+  const el = stCardEl(stDrag.id);
+  if (el) { over.parentNode.insertBefore(el, i < j ? over.nextSibling : over); el.classList.add("moved"); }
+}
+function stDragEnd() {
+  if (!stDrag) return;
+  clearTimeout(stDrag.timer); cancelAnimationFrame(stDrag.raf); stDrag.ghost?.remove();
+  const was = stDrag.on; stDrag = null;
+  if (was) renderStyleList();
+}
+{
+  const listEl = $("stList");
+  listEl.addEventListener("touchstart", e => {
+    const t = stSortCard(e.target); if (!t || e.touches.length > 1) return stDragEnd();
+    stDrag = { id: t.dataset.sid, x: e.touches[0].clientX, y: e.touches[0].clientY, x0: e.touches[0].clientX, y0: e.touches[0].clientY };
+    stDrag.timer = setTimeout(stDragBegin, 200);
+  }, { passive: false });
+  document.addEventListener("touchmove", e => {
+    if (!stDrag || stDrag.mouse) return;
+    const p = e.touches[0];
+    if (!stDrag.on) { if (Math.hypot(p.clientX - stDrag.x0, p.clientY - stDrag.y0) > 10) stDragEnd(); return; }  // a swipe: let the page scroll
+    if (e.cancelable) e.preventDefault();
+    stDragMove(p.clientX, p.clientY);
+  }, { passive: false });
+  document.addEventListener("touchend", () => { if (stDrag && !stDrag.mouse) stDragEnd(); });
+  document.addEventListener("touchcancel", () => { if (stDrag && !stDrag.mouse) stDragEnd(); });
+  listEl.addEventListener("contextmenu", e => { if (stSortCard(e.target)) e.preventDefault(); });
+  listEl.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse" || e.button) return;
+    const t = stSortCard(e.target); if (!t) return;
+    e.preventDefault();
+    stDrag = { id: t.dataset.sid, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, mouse: true };
+  });
+  addEventListener("pointermove", e => {
+    if (!stDrag?.mouse) return;
+    if (!stDrag.on) { stDrag.x = e.clientX; stDrag.y = e.clientY; if (Math.hypot(e.clientX - stDrag.x0, e.clientY - stDrag.y0) > 5) stDragBegin(); return; }
+    stDragMove(e.clientX, e.clientY);
+  });
+  addEventListener("pointerup", () => { if (stDrag?.mouse) stDragEnd(); });
+}
 $("delStyles").addEventListener("click", () => {
+  if (stMode === "order") leaveOrder();
   stMode = stMode === "delete" ? "" : "delete"; stArmed = null; newOrder = null; closeStEdit();
   say($("stListStatus"), stMode === "delete" ? "點 ×，再點一次＝永久刪除。" : "", "wait");
   renderStyleList();
 });
 $("hideStyles").addEventListener("click", () => {
+  if (stMode === "order") leaveOrder();
   stMode = stMode === "hide" ? "" : "hide"; stArmed = null; newOrder = null; closeStEdit();
   say($("stListStatus"), stMode === "hide" ? "點「下架」：客人看不到，檔案留著。" : "", "wait");
   renderStyleList();
@@ -1908,9 +2011,7 @@ async function setStOff(id, off) {
   renderStyleList();
 }
 let orderSaving = null;
-$("orderSave").addEventListener("click", async () => {
-  const ids = newOrder;
-  stMode = ""; newOrder = null;
+async function saveStOrder(ids) {
   if (!token) {
     STYLE_LIST = ids.map(id => STYLE_LIST.find(s => s.id === id)); trialList = true; renderStyleList();
     return say($("stListStatus"), "試用模式：正式使用時，網站上的鞋款會改成這個順序。這次沒有改（只在這頁試用）。", "wait");
@@ -1926,7 +2027,7 @@ $("orderSave").addEventListener("click", async () => {
     say($("stListStatus"), "順序已儲存，網站更新中（約 1–2 分鐘）…", "wait");
     watchStyles();
   } catch (err) { say($("stListStatus"), err.message === "Failed to fetch" ? "連不上 GitHub，請確認網路後再試一次。" : err.message, "bad"); }
-});
+}
 const onStyleClick = async e => {
   const hd = e.target.closest("[data-hide]"); if (hd) return setStOff(hd.dataset.hide, true);
   const sh = e.target.closest("[data-show]"); if (sh) return setStOff(sh.dataset.show, false);
@@ -1937,12 +2038,6 @@ const onStyleClick = async e => {
     renderStyleList(); renderStEdit();
     if (stEditing) $("stEdit").scrollIntoView({ behavior: "smooth", block: "nearest" });
     return;
-  }
-  const mv = e.target.closest("[data-mv]");
-  if (mv) {
-    const i = +mv.dataset.mv, j = i + +mv.dataset.d;
-    [newOrder[i], newOrder[j]] = [newOrder[j], newOrder[i]];
-    return renderStyleList();
   }
   const b = e.target.closest("[data-del]"); if (!b) return;
   const id = b.dataset.del, isOff = STYLE_OFF.some(x => x.id === id), s = (isOff ? STYLE_OFF : STYLE_LIST).find(x => x.id === id);
