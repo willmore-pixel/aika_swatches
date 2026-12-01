@@ -935,7 +935,13 @@ const LineArt = (() => {
       const others = blocks.filter(b => b !== s && area(b) >= big * 0.15);
       if (others.length) { s.views = 0; join(others.reduce((m, b) => dist(s, b) < dist(s, m) ? b : m), s); }
     }
-    return blocks.sort((a, b) => a.bb[1] - b.bb[1] || a.bb[0] - b.bb[0])
+    // Reading order: drawings side by side (overlapping top to bottom) are one row, left to right; rows top to bottom.
+    const rowsOf = [];
+    for (const b of [...blocks].sort((a, b) => a.bb[1] - b.bb[1])) {
+      const r = rowsOf.find(r => b.bb[1] < r.y1 && b.bb[3] > r.y0);
+      if (r) { r.list.push(b); r.y0 = Math.min(r.y0, b.bb[1]); r.y1 = Math.max(r.y1, b.bb[3]); } else rowsOf.push({ y0: b.bb[1], y1: b.bb[3], list: [b] });
+    }
+    return rowsOf.flatMap(r => r.list.sort((a, b) => a.bb[0] - b.bb[0]))
       .map(b => ({ idx: new Set(b.idx.sort((x, y) => x - y)), y0: b.bb[1], y1: b.bb[3], bb: b.bb, painted: cols(b).size > 0, views: vcount(b) }));
   }
 
