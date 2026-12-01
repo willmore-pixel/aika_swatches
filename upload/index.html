@@ -327,24 +327,28 @@ $("publish").addEventListener("click", async () => {
   const name = fullName($("code").value, $("name").value);
   if (!haveShot) return;
   if (!name) { ["code", "name"].forEach(id => $(id).classList.add("bad")); $("nameErr").textContent = "請填名稱（或編號）。"; $("name").focus(); return say($("status"), ""); }
-  const path = `${kind}/${name}.jpg`;
+  const publishKind = kind, cm = shotCm;
+  const key = `${publishKind}/${name}`;
   if (!token) {
     return say($("status"), `試用模式：正式上架時，這張會放進「${KIND_NAME[kind]}」，名稱「${name}」，大小 ${shotCm} cm，約 1–2 分鐘後出現在網站。這次沒有上架。`, "wait");
   }
   $("publish").disabled = true; $("retake").disabled = true;
   try {
     say($("status"), "上傳中…", "wait");
-    // Same name in either folder would confuse customers, so refuse instead of overwriting.
-    if (await nameTaken(name)) { ["code", "name"].forEach(id => $(id).classList.add("bad")); $("nameErr").textContent = `已經有叫「${name}」的色卡，請換個名字。`; $("name").focus(); return say($("status"), ""); }
-    const blob = await new Promise(res => $("out").toBlob(res, "image/jpeg", 0.9));
-    const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(",")[1]); fr.readAsDataURL(blob); });
-    const r = await gh(`/contents/${encodeURIComponent(kind)}/${encodeURIComponent(name + ".jpg")}`, { method: "PUT", body: { message: `Add swatch ${name} (${kind})`, content: b64 } });
-    if (!r.ok) throw new Error(r.status === 401 ? "金鑰不正確或已過期，請到「設定」重新輸入。" : r.status === 403 || r.status === 404 ? "這把金鑰沒有寫入權限。" : `上傳失敗（${r.status}），請再試一次。`);
-    await editJson("sizes.json", {}, m => ({ ...m, [`${kind}/${name}`]: shotCm }), `Swatch ${name} (${kind}) is ${shotCm} cm`);
-    // A new swatch goes first (with no order.json yet, ahead of the order customers see now).
-    const key = `${kind}/${name}`;
-    await editJson("order.json", [], old => [key, ...(old.length ? old : SHOP.map(keyOf)).filter(k => k !== key)], `Swatch ${name} (${kind}) goes first`);
-    pending.push({ name, kind, cm: shotCm, url: $("out").toDataURL("image/jpeg", 0.6) });
+    const photoSha = await uploadPhoto($("out"));
+    await commitSwatchChanges(`Add swatch ${name} (${publishKind})`, async (blobs, readJson) => {
+      if ([...blobs.keys()].some(path => /^(leather|canvas)\//.test(path) && photoStem(path).toLowerCase() === name.toLowerCase())) {
+        throw new Error(`已經有叫「${name}」的色卡，請換個名字。`);
+      }
+      const sizes = await readJson("sizes.json", {});
+      const order = await readJson("order.json", []);
+      return [
+        { path: key + ".jpg", mode: "100644", type: "blob", sha: photoSha },
+        jsonChange("sizes.json", { ...sizes, [key]: cm }),
+        jsonChange("order.json", [key, ...(order.length ? order : SHOP.map(keyOf)).filter(k => k !== key)])
+      ];
+    });
+    pending.push({ name, kind: publishKind, cm, url: $("out").toDataURL("image/jpeg", 0.6) });
     haveShot = false; $("name").value = ""; $("code").value = ""; clearNameErr(); seeName(); $("editCard").hidden = true; $("pickers").hidden = false;
     say($("status"), `「${name}」已上傳，網站更新中（約 1–2 分鐘）…`, "wait");
     renderList(); watchSite();
@@ -352,17 +356,9 @@ $("publish").addEventListener("click", async () => {
     say($("status"), e.message === "Failed to fetch" ? "連不上 GitHub，請確認網路後再按一次。" : e.message, "bad");
   } finally { $("publish").disabled = false; $("retake").disabled = false; }
 });
-async function nameTaken(name) {
-  for (const k of ["leather", "canvas"]) {
-    const r = await gh(`/contents/${k}`);
-    if (r.ok && (await r.json()).some(f => f.name.replace(/\.[^.]+$/, "") === name)) return true;
-  }
-  return SHOP.some(s => s.name === name) || OFF.some(s => s.name === name);
-}
-
 // ---- What customers see now (the swatch site's list), plus anything just uploaded that is still being published,
 // and what is 下架 (off the shelf: kept in the repo, listed in hidden.json, not shown to customers). ----
-let SHOP = [], OFF = [], watching = null;
+let SHOP = [], OFF = [], watching = null, listRequest = 0;
 // With no key (試用模式) the list shows ten made-up swatches to try 編輯 and 排序 on, never the shop's real ones.
 let DEMO = !token;
 // Saving or clearing the key switches between the shop's swatches and the made-up ones.
@@ -375,6 +371,7 @@ function switchList() {
 const demoTile = (c1, c2) => { const c = document.createElement("canvas"); c.width = c.height = 96; const x = c.getContext("2d");
   x.fillStyle = c1; x.fillRect(0, 0, 96, 96); x.fillStyle = c2; for (let i = 0; i < 96; i += 24) for (let j = (i / 24 % 2) * 12; j < 96; j += 24) { x.beginPath(); x.arc(j + 6, i + 12, 5, 0, 7); x.fill(); } return c.toDataURL(); };
 async function loadShop() {
+  const request = ++listRequest;
   $("trialTag").hidden = $("trialList").hidden = !DEMO;
   if (DEMO) {
     if (!SHOP.length) SHOP = [
@@ -388,10 +385,18 @@ async function loadShop() {
   }
   try {
     const [r, h] = await Promise.all([fetch(SITE + "swatches.json", { cache: "no-store" }), fetch(SITE + "swatches-hidden.json", { cache: "no-store" })]);
-    if (r.ok) SHOP = await r.json();
-    if (h.ok) OFF = await h.json();
+    if (!r.ok || !h.ok) throw new Error("Catalog request failed");
+    const [shop, off] = await Promise.all([r.json(), h.json()]);
+    const valid = list => Array.isArray(list) &&
+      list.every(s => typeof s?.name === "string" && ["leather", "canvas"].includes(s.kind) && typeof s.file === "string");
+    if (!valid(shop) || !valid(off)) throw new Error("Invalid catalog");
+    if (request !== listRequest) return;
+    SHOP = shop; OFF = off;
     $("listNote").textContent = "";
-  } catch { $("listNote").textContent = "現在讀不到網站上的色卡清單。"; }
+  } catch {
+    if (request === listRequest) $("listNote").textContent = "現在讀不到完整的色卡清單，暫時無法確認更新。";
+    return;
+  }
   for (let i = pending.length - 1; i >= 0; i--) if (SHOP.some(s => s.name === pending[i].name && s.kind === pending[i].kind)) {
     say($("status"), `「${pending[i].name}」已上架 ✓ 客人重新整理網站就看得到。`, "ok");
     pending.splice(i, 1);
@@ -584,6 +589,59 @@ $("editList").addEventListener("click", () => setMode("delete"));
 const fail = err => err.message === "Failed to fetch" ? "連不上 GitHub，請確認網路後再試一次。" : err.message;
 const b64utf8 = s => { const b = new TextEncoder().encode(s); let out = ""; for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(out); };
 const utf8b64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+function parseSwatchJson(path, content, empty) {
+  try {
+    const data = JSON.parse(utf8b64(content));
+    if (Array.isArray(empty) ? Array.isArray(data) && data.every(key => typeof key === "string") :
+      data && typeof data === "object" && !Array.isArray(data)) return data;
+  } catch {}
+  throw new Error(`${path} 格式錯誤，請先修復檔案再重試。`);
+}
+const photoStem = path => path.slice(path.indexOf("/") + 1).replace(/\.[^.]+$/, "");
+const jsonChange = (path, data) => ({ path, mode: "100644", type: "blob", content: JSON.stringify(data, null, 1) + "\n" });
+const gitError = (action, status) => new Error(status === 401 ? "金鑰不正確或已過期，請到「設定」重新輸入。" :
+  status === 403 ? "這把金鑰沒有所需權限。" : `${action}（${status}），請再試一次。`);
+async function gitJson(path, action, options) {
+  const response = await gh(path, options);
+  if (!response.ok) throw gitError(action, response.status);
+  return response.json();
+}
+async function uploadPhoto(canvas) {
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
+  if (!blob) throw new Error("無法產生照片，請再試一次。");
+  const content = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = reader.onabort = () => reject(new Error("讀不到照片，請再試一次。"));
+    reader.readAsDataURL(blob);
+  });
+  const photo = await gitJson("/git/blobs", "上傳照片失敗", { method: "POST", body: { content, encoding: "base64" } });
+  return photo.sha;
+}
+async function commitSwatchChanges(message, collectChanges) {
+  for (let tries = 0; ; tries++) {
+    const ref = await gitJson("/git/ref/heads/main", "讀不到色卡庫");
+    const head = ref.object.sha;
+    const commit = await gitJson(`/git/commits/${head}`, "讀不到最新提交");
+    const baseTree = commit.tree.sha;
+    const tree = await gitJson(`/git/trees/${baseTree}?recursive=1`, "讀不到色卡檔案清單");
+    if (tree.truncated) throw new Error("色卡檔案清單不完整，無法安全儲存。");
+    const blobs = new Map(tree.tree.filter(entry => entry.type === "blob").map(entry => [entry.path, entry]));
+    const readJson = async (path, empty) => {
+      const entry = blobs.get(path);
+      if (!entry) return empty;
+      const file = await gitJson(`/git/blobs/${entry.sha}`, `讀不到 ${path}`);
+      return parseSwatchJson(path, file.content, empty);
+    };
+    const changes = await collectChanges(blobs, readJson);
+    const nextTree = await gitJson("/git/trees", "儲存檔案失敗", { method: "POST", body: { base_tree: baseTree, tree: changes } });
+    const nextCommit = await gitJson("/git/commits", "建立提交失敗", { method: "POST", body: { message, tree: nextTree.sha, parents: [head] } });
+    const response = await gh("/git/refs/heads/main", { method: "PATCH", body: { sha: nextCommit.sha, force: false } });
+    if (response.ok) return;
+    if ((response.status === 409 || response.status === 422) && tries < 2) continue;
+    throw gitError("儲存失敗", response.status);
+  }
+}
 // hidden.json in the repo lists the swatches that are 下架, as "kind/name"; sizes.json gives each swatch's size in cm
 // ({"kind/name": cm}; one it leaves out is 30 cm).
 const editHidden = (change, message) => editJson("hidden.json", [], change, message);
@@ -592,8 +650,7 @@ async function editJson(path, empty, change, message) {
     const cur = await gh("/contents/" + path);
     if (!cur.ok && cur.status !== 404) throw new Error(cur.status === 401 ? "金鑰不正確或已過期，請到「設定」重新輸入。" : `讀不到 ${path}（${cur.status}）。`);
     const file = cur.ok ? await cur.json() : null;
-    let list = empty;
-    try { list = file ? JSON.parse(utf8b64(file.content)) : empty; } catch {}
+    const list = file ? parseSwatchJson(path, file.content, empty) : empty;
     const next = change(list);
     if (JSON.stringify(next) === JSON.stringify(list)) return;
     const r = await gh("/contents/" + path, { method: "PUT", body: { message, content: b64utf8(JSON.stringify(next, null, 1) + "\n"), ...(file ? { sha: file.sha } : {}) } });
@@ -732,37 +789,18 @@ async function saveEdit() {
   renKey = renDraft = null; renaming.set(key, { to: toKey, cm: d.cm, v: d.out ? cur?.v : undefined }); renderList();
   say($("listStatus"), `儲存「${from}」的修改中…`, "wait");
   try {
-    let photoSha = null;
-    if (d.out) {
-      const blob = await new Promise(res => d.out.toBlob(res, "image/jpeg", 0.9));
-      const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(",")[1]); fr.readAsDataURL(blob); });
-      const b = await gh("/git/blobs", { method: "POST", body: { content: b64, encoding: "base64" } });
-      if (!b.ok) throw new Error(b.status === 401 ? "金鑰不正確或已過期，請到「設定」重新輸入。" : b.status === 403 || b.status === 404 ? "這把金鑰沒有寫入權限。" : `照片上傳失敗（${b.status}），請再試一次。`);
-      photoSha = (await b.json()).sha;
-    }
-    for (let tries = 0; ; tries++) {
-      const ref = await gh("/git/ref/heads/main");
-      if (!ref.ok) throw new Error(ref.status === 401 ? "金鑰不正確或已過期，請到「設定」重新輸入。" : `讀不到色卡庫（${ref.status}）。`);
-      const head = (await ref.json()).object.sha;
-      const commit = await (await gh(`/git/commits/${head}`)).json();
-      const tree = await (await gh(`/git/trees/${commit.tree.sha}?recursive=1`)).json();
-      const blobs = new Map(tree.tree.filter(t => t.type === "blob").map(t => [t.path, t]));
-      const stem = p => p.slice(p.indexOf("/") + 1).replace(/\.[^.]+$/, "");
-      const photos = [...blobs.values()].filter(t => t.path.startsWith(kind + "/") && stem(t.path) === from);
+    const photoSha = d.out ? await uploadPhoto(d.out) : null;
+    await commitSwatchChanges(`Edit swatch ${from} (${kind}): ${toKey}, ${d.cm} cm${d.out ? ", new photo" : ""}`, async (blobs, readJson) => {
+      const photos = [...blobs.values()].filter(t => t.path.startsWith(kind + "/") && photoStem(t.path) === from);
       if (!photos.length) throw new Error(`色卡庫裡找不到「${from}」，可能已經刪掉或改過了。`);
-      // Same name in either folder would confuse customers (case aside, so the file names never clash either).
-      if ([...blobs.keys()].some(p => /^(leather|canvas)\//.test(p) && stem(p).toLowerCase() === lower && !photos.some(t => t.path === p)))
+      if ([...blobs.keys()].some(p => /^(leather|canvas)\//.test(p) && photoStem(p).toLowerCase() === lower && !photos.some(t => t.path === p)))
         throw new Error(`已經有叫「${to}」的色卡，請換個名字。`);
-      const readJson = async (path, empty) => {
-        const b = blobs.get(path); if (!b) return empty;
-        try { return JSON.parse(utf8b64((await (await gh(`/git/blobs/${b.sha}`)).json()).content)); } catch { return empty; }
-      };
       const main = photos[0], ext = d.out ? ".jpg" : main.path.slice(main.path.lastIndexOf(".")), newPath = `${toKind}/${to}${ext}`;
       const changes = [{ path: newPath, mode: main.mode, type: "blob", sha: photoSha || main.sha }];
       for (const p of photos) if (p.path !== newPath) changes.push({ path: p.path, mode: p.mode, type: "blob", sha: null });
-      const json = (path, data) => changes.push({ path, mode: "100644", type: "blob", content: JSON.stringify(data, null, 1) + "\n" });
+      const json = (path, data) => changes.push(jsonChange(path, data));
       const swap = k => k === key ? toKey : k;
-      const hidden = await readJson("hidden.json", []), sizes = await readJson("sizes.json", {}), order = await readJson("order.json", null), first = await readJson("renamed.json", {});
+      const hidden = await readJson("hidden.json", []), sizes = await readJson("sizes.json", {}), order = await readJson("order.json", []), first = await readJson("renamed.json", {});
       if (toKey !== key && hidden.includes(key)) json("hidden.json", hidden.map(swap));
       const ns = Object.fromEntries(Object.entries(sizes).filter(([k]) => k !== key)); ns[toKey] = d.cm;
       json("sizes.json", ns);
@@ -774,15 +812,8 @@ async function saveEdit() {
         if (origin !== newPath) nf[toKey] = origin;
         json("renamed.json", nf);
       }
-      const t = await gh("/git/trees", { method: "POST", body: { base_tree: commit.tree.sha, tree: changes } });
-      if (!t.ok) throw new Error(t.status === 403 || t.status === 404 ? "這把金鑰沒有寫入權限。" : `儲存失敗（${t.status}），請再試一次。`);
-      const c = await gh("/git/commits", { method: "POST", body: { message: `Edit swatch ${from} (${kind}): ${toKey}, ${d.cm} cm${d.out ? ", new photo" : ""}`, tree: (await t.json()).sha, parents: [head] } });
-      if (!c.ok) throw new Error(`儲存失敗（${c.status}），請再試一次。`);
-      const u = await gh("/git/refs/heads/main", { method: "PATCH", body: { sha: (await c.json()).sha } });
-      if (u.ok) break;
-      if (u.status === 422 && tries < 2) continue;  // something else was saved at the same moment: start again from it
-      throw new Error(u.status === 403 || u.status === 404 ? "這把金鑰沒有寫入權限。" : `儲存失敗（${u.status}），請再試一次。`);
-    }
+      return changes;
+    });
     // Keep a saved-but-not-yet-live order showing the swatch under its new name.
     if (ordered) ordered = ordered.map(k => k === key ? toKey : k);
     say($("listStatus"), `「${from}」已儲存（${what.join("、")}），網站更新中（約 1–2 分鐘）…`, "wait");
@@ -794,8 +825,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 function watchSite() {
   clearInterval(watching);
   let tries = 0;
-  watching = setInterval(async () => {
+  const timer = watching = setInterval(async () => {
     await loadShop();
+    if (watching !== timer) return;
     if (!pending.length && !removing.size && !hiding.size && !showing.size && !renaming.size && !sorting) clearInterval(watching);
     else if (++tries > 40) { clearInterval(watching); say($("status"), "上傳成功，但網站還沒更新完成。稍後重新整理這頁看看。", "wait"); }
   }, 15000);
