@@ -196,9 +196,9 @@ details.adv[open] > summary { margin-bottom: 8px; }
     <h1>鞋款上架 <span>店家專用</span></h1>
     <button class="link-btn" id="openKey" type="button">⚙️ 設定</button>
   </header>
-  <nav class="tabs" role="tablist" id="tabs" hidden>
-    <button type="button" role="tab" data-tab="swatches" aria-selected="true">色卡</button>
-    <button type="button" role="tab" data-tab="styles" aria-selected="false">鞋款</button>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button type="button" role="tab" data-tab="swatches" aria-selected="false">色卡</button>
+    <button type="button" role="tab" data-tab="styles" aria-selected="true">鞋款</button>
   </nav>
 
   <main>
@@ -369,7 +369,8 @@ function showTab(t) {
   history.replaceState(null, "", t === "styles" ? "#styles" : location.pathname + location.search);
   if (t === "styles" && !stylesLoaded) loadStyles();
 }
-$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+// 色卡 lives on its own page (/upload/); the two pages share the key, and their tabs link to each other.
+$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b) return; if (b.dataset.tab === "swatches") location.href = "../upload/"; else showTab(b.dataset.tab); });
 
 // ---- Upload key: entered once per phone, kept only in this browser. ----
 $("openKey").addEventListener("click", () => { $("keyCard").hidden = !$("keyCard").hidden; $("keyInput").value = token; say($("keyStatus"), ""); });
