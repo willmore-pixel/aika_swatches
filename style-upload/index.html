@@ -1188,7 +1188,7 @@ const SIZE_LIST = { women: ["34.5","35","35.5","36","36.5","37","37.5","38","38.
 // 中性款 (unisex): one line of sizes instead of women's and men's (it can't be ticked together with them).
 SIZE_LIST.unisex = SIZE_LIST.women;
 const SIZE_ZH = { women: "女款", men: "男款", unisex: "中性款" };
-// A new style starts as women's and men's, all sizes.
+// Styles saved before sizes were set count as women's and men's, all sizes (a new upload starts with none ticked).
 const fullSizes = () => Object.fromEntries(["women", "men"].map(g => [g, [SIZE_LIST[g][0], SIZE_LIST[g][SIZE_LIST[g].length - 1]]]));
 // buckle = the part that is the buckle (customers pick gold, silver or black for it).
 // only = parts that take just one kind of swatch: { a: "leather", c: "fabric" } (the rest take both).
