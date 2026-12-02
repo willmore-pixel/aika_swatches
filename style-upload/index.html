@@ -99,7 +99,8 @@ select.field { appearance: none; -webkit-appearance: none; padding: 9px 12px; fo
 .name-row .pl { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 2px solid var(--muted); background: none; color: var(--muted); font-size: 13px; font-weight: 900; }
 .name-row .pl[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: #213a47; }
 .name-row.on .field { border-color: var(--accent); }
-#nameRows .dots { margin: 8px 0 4px 40px; }
+#nameRows .dots { margin: 8px 0 4px 40px; flex-wrap: nowrap; }
+#nameRows .dots button { flex: 0 1 32px; min-width: 0; height: auto; aspect-ratio: 1; }
 .name-row .field { padding: 9px 12px; }
 .more { justify-self: start; font-size: 13px; font-weight: 800; color: var(--accent); padding: 8px 0 0; }
 .warn { color: #ffd27a; }
@@ -268,6 +269,7 @@ details.adv[open] > summary { margin-bottom: 8px; }
           <span class="label">部位：點字母看是哪一塊、試顏色；右邊填客人看到的名字</span>
           <div id="nameRows"></div>
           <div class="dots" id="artDots" hidden></div>
+          <p class="err" id="partErr"></p>
         </div>
         <details class="adv" id="mapWrap"><summary>進階：原圖的顏色 → 部位</summary>
           <p class="small">通常不用改：一個鮮豔的顏色會自動變成一個部位。部位不對時才打開調整。</p>
@@ -1220,7 +1222,6 @@ const LineArt = (() => {
 // ==== 鞋款: line drawings become studio styles in styles/<id>.json (the swatch site lists them, in order, in styles.json). ====
 const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/";
 const LETTERS = ["a", "b", "c", "d", "e", "f", "g", "h"];
-const DEFAULT_PART = { a: "Front", b: "Rear" };
 // Sizes the studio can offer (EU). Each style keeps the range it is made in: sizes = { women: [from, to], men: [from, to] } or { unisex: [from, to] },
 // leaving out a line it isn't made for. lace = the part that is the laces (customers pick a lace colour for it).
 const SIZE_LIST = { women: ["34.5","35","35.5","36","36.5","37","37.5","38","38.5","39","39.5","40","40.5","41","41.5","42","42.5","43","43.5","44","44.5","45"],
@@ -1324,7 +1325,6 @@ function optsChange(e, o, parts) {
 }
 // Each part shows in its own colour on the preview, so it is easy to check which area went where.
 const TRY = ["#C8323C", "#1F2A44", "#2F5D46", "#C9A85A", "#7B2638", "#B9824F", "#6B4A35", "#3E5C76"];
-const TRY_MORE = ["#FFFFFF", "#F7F2E6", "#C19A6B", "#9A4E24", "#1C1C1E", "#B9B8B4", "#F4C7C3", "#6B6B2E"];
 
 // The studio's drawing code: each painted area is filled with the chosen colour, clipped to its exact shape, lines on top.
 function artMarkup(st, prefix, fills, active) {
@@ -1554,13 +1554,14 @@ function pickChoice(i) {
   art.cols.forEach(col => { art.map[col.hex] = col.marker && L < LETTERS.length ? LETTERS[L++] : ""; });
   art.showAll = false;
   // A new style starts with no sizes ticked: the shop ticks the ones it makes.
-  $("soleErr").textContent = "";
+  $("soleErr").textContent = ""; $("partErr").textContent = "";
   art.active = null; art.fills = {}; art.opts = { ...optsOf({}), sizes: {}, fresh: true }; art.sole = { on: {}, names: {}, view: -1 };
   // The name is never taken from the file name (customers would see "loafer"): the shop types it.
   renderArt();
 }
 const usedParts = () => LETTERS.filter(l => Object.values(art.map).includes(l));
-const partName = l => art.names[l] ?? (DEFAULT_PART[l] || "Part " + l.toUpperCase());
+// Part names start empty: the shop types each one (customers see them), and 上架 waits until all are filled.
+const partName = l => art.names[l] ?? "";
 // src: { page, idx } to build another drawing with the same parts (a sole option); the chosen drawing by default.
 function currentStyle(src) {
   const c = art.choices[art.at];
@@ -1593,7 +1594,7 @@ function renderArt() {
   const parts = usedParts();
   $("nameWrap").hidden = !parts.length;
   $("nameWrap").append($("artDots"));  // keep the colour dots when the rows are redrawn
-  $("nameRows").innerHTML = parts.map(l => `<div class="name-row" data-row="${l}"><button type="button" class="pl" data-p="${l}" aria-pressed="${l === art.active}" aria-label="部位 ${l.toUpperCase()}">${l.toUpperCase()}</button><input class="field" data-name="${l}" maxlength="20" value="${esc(partName(l))}" placeholder="例如：Front"></div>`).join("");
+  $("nameRows").innerHTML = parts.map(l => `<div class="name-row" data-row="${l}"><button type="button" class="pl" data-p="${l}" aria-pressed="${l === art.active}" aria-label="部位 ${l.toUpperCase()}">${l.toUpperCase()}</button><input class="field" data-name="${l}" maxlength="20" value="${esc(partName(l))}" placeholder="請填名字，例如 Front"></div>`).join("");
   const w = [];
   if (!parts.length) w.push("還沒有可換色的部位：請把至少一種顏色設成部位。");
   if (art.skipped) w.push(`有 ${art.skipped} 個物件（文字、圖片或漸層）無法使用，已略過。文字請先「建立外框」再存檔。`);
@@ -1692,7 +1693,7 @@ function renderArtPreview() {
   if (activeRow) activeRow.after($("artDots")); else $("nameWrap").append($("artDots"));
   $("artDots").hidden = !activeRow;
   const cur = art.active && fills[art.active];
-  $("artDots").innerHTML = [...TRY, ...TRY_MORE].map(h => `<button type="button" data-c="${h}" style="background:${h}" aria-label="${h}" aria-pressed="${!!cur && cur.toLowerCase() === h.toLowerCase()}"></button>`).join("");
+  $("artDots").innerHTML = TRY.map(h => `<button type="button" data-c="${h}" style="background:${h}" aria-label="${h}" aria-pressed="${!!cur && cur.toLowerCase() === h.toLowerCase()}"></button>`).join("");
 }
 function renderArtOpts() {
   const parts = currentStyle().parts;
@@ -1722,7 +1723,7 @@ $("artName").addEventListener("input", () => { $("artName").classList.remove("ba
 $("choices").addEventListener("click", e => { const b = e.target.closest("[data-ch]"); if (b) pickChoice(+b.dataset.ch); });
 $("mapRows").addEventListener("change", e => { const s = e.target.closest("[data-hex]"); if (s) { art.map[s.dataset.hex] = s.value; renderArt(); } });
 $("moreCols").addEventListener("click", () => { art.showAll = !art.showAll; renderArt(); });
-$("nameRows").addEventListener("input", e => { const i = e.target.closest("[data-name]"); if (i) { art.names[i.dataset.name] = i.value; renderArtPreview(); } });
+$("nameRows").addEventListener("input", e => { const i = e.target.closest("[data-name]"); if (i) { art.names[i.dataset.name] = i.value; i.classList.remove("bad"); $("partErr").textContent = ""; renderArtPreview(); } });
 $("nameRows").addEventListener("change", () => art && renderArtOpts());
 $("nameRows").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) { art.active = art.active === b.dataset.p ? null : b.dataset.p; renderArtPreview(); } });
 // Typing a part's name also shows which piece it is.
@@ -1737,6 +1738,13 @@ $("artPublish").addEventListener("click", async () => {
   const nameErr = t => { $("artName").classList.add("bad"); $("artNameErr").textContent = t; $("artName").focus(); say($("artStatus"), ""); };
   if (!Object.keys(art.opts.sizes).length) { art.opts.err = true; renderArtOpts(); $("artOpts").scrollIntoView({ block: "center" }); return say($("artStatus"), ""); }
   if (!name) return nameErr("請填鞋款名稱。");
+  const noPart = usedParts().find(l => !partName(l).trim());
+  if (noPart) {
+    $("nameRows").querySelectorAll("[data-name]").forEach(i => i.classList.toggle("bad", !partName(i.dataset.name).trim()));
+    $("partErr").textContent = "請幫每個部位填名字（客人會看到），例如 Front、Rear。";
+    const f = $("nameRows").querySelector(`[data-name="${noPart}"]`); f.focus(); f.scrollIntoView({ block: "center" });
+    return say($("artStatus"), "");
+  }
   const st = currentStyle();
   if (!Object.keys(st.parts).length) return say($("artStatus"), "請至少把一種顏色設成部位。", "bad");
   if (Object.keys(st.parts).length <= hwOf(art.opts).length) return say($("artStatus"), "鞋帶、釦子以外至少要有一個可換色的部位。", "bad");
